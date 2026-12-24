@@ -10,6 +10,8 @@
     <Version>2.5.0</Version>
     <Deterministic>true</Deterministic>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- "Copy character code" nearby read: native il2cpp_runtime_invoke of get_Value (technique 2, as TargetLens). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- 2.31.0: house-style window (Stellar Design Language) — BubbleElement fills/outlines, ImageElement.Tint,
