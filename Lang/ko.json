@@ -73,6 +73,7 @@
   "ei.location.self": "현재 위치입니다.",
   "ei.location.unavailable": "여기서는 지도를 사용할 수 없습니다",
   "ei.location.unavailableBody": "지역은 아래에 계속 표시됩니다.",
+  "ei.menu.inspect": "살펴보기",
   "ei.overview.syncNote": "상세 능력치는 이 플레이어가 근처에 있을 때만 동기화됩니다.",
   "ei.party.clickHint": "멤버를 클릭해 살펴보기",
   "ei.party.frozen": "저장된 세션에서는 사용할 수 없습니다",

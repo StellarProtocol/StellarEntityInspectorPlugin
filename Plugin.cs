@@ -80,14 +80,10 @@ public sealed partial class Plugin : IStellarPlugin, Stellar.PluginContracts.IFr
         _gearDetailWindow = RegisterGearDetailWindow();
         _tipWindow = RegisterTipWindow();
 
-        // Register the "Inspect" item into the meter's row context menu — visible only for player rows.
-        _inspectItem = _services.EntityContextMenu.Register("Inspect", id => id.IsPlayer, Open);
-
-        // Second trigger path: contribute an "Inspect" button to the game's native profile card action bar
-        // via the generic IProfileCardActions service. The framework injects + styles the button (magnifier
-        // icon + label) and, on click, resolves the carded player and invokes Open (which guards IsPlayer).
-        _inspectAction = _services.ProfileCardActions.Register(
-            new ProfileCardActionSpec("inspect", "Inspect", BuildMagnifierPng(), Open));
+        // The two "Inspect" entry points (meter row menu + native profile card), localized; a language switch re-registers
+        // them because both services capture the label once (Plugin.InspectIcon.cs).
+        RegisterInspectEntryPoints();
+        _loc.LanguageChanged += OnLanguageChanged;
 
         // Offer the frozen-entity viewer capability over the inter-plugin exchange — CombatMeter's history Inspect
         // button consumes it to render a past session's snapshot here, falling back to its own view when absent.
@@ -138,6 +134,7 @@ public sealed partial class Plugin : IStellarPlugin, Stellar.PluginContracts.IFr
     public void Dispose()
     {
         _services.Framework.Update -= OnUpdate;
+        _loc.LanguageChanged -= OnLanguageChanged;
         _services.EntityPortrait.Hide();
         VerticalRotationPatch.Uninstall();
         _inspectItem.Dispose();

@@ -73,6 +73,7 @@
   "ei.location.self": "You are here.",
   "ei.location.unavailable": "Map unavailable here",
   "ei.location.unavailableBody": "Their area is still listed below.",
+  "ei.menu.inspect": "Inspect",
   "ei.overview.syncNote": "Detailed stats sync only while this player is near you.",
   "ei.party.clickHint": "Click a member to inspect",
   "ei.party.frozen": "Not available for a saved session",

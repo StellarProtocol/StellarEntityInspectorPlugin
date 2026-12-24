@@ -16,6 +16,40 @@ public sealed partial class Plugin
 {
     private const int IconTexPx = 176;   // 4 × the ~44px on-screen footprint — supersampled
 
+    // Both glyphs are made once and the SAME arrays handed back on every (re-)registration: the row menu may cache by
+    // reference, and the profile-card bake touches a Texture2D (main thread only — construction and LanguageChanged).
+    private byte[]? _cardIconPng, _menuIconPng;
+    private bool _iconsMade;
+
+    // The meter row-menu item (player rows only) + the native profile-card button. Labels are localized; both services
+    // capture the label at Register, so OnLanguageChanged disposes and registers again (as CombatMeter's TeamActions).
+    // Row-menu icon (framework 2.33.0 Register overload): a pre-drawn 32 px flat white magnifier (tools/gen_icons.py →
+    // Icons/menu-inspect-32.png) in the meter's row-menu glyph style — 24-unit grid, ~3 px stroke, round caps. The menu
+    // tints it and draws it in its 16 px slot; null (resource missing) = the menu's generic dot.
+    private void RegisterInspectEntryPoints()
+    {
+        if (!_iconsMade)
+        {
+            _iconsMade = true;
+            _menuIconPng = LoadEmbedded("Stellar.EntityInspector.Icons.menu-inspect-32.png");
+            _cardIconPng = BuildMagnifierPng();
+        }
+        var label = _loc.T("ei.menu.inspect");
+        _inspectItem = _services.EntityContextMenu.Register(label, id => id.IsPlayer, Open, _menuIconPng);
+        // Second trigger path: contribute an "Inspect" button to the game's native profile card action bar
+        // via the generic IProfileCardActions service. The framework injects + styles the button (magnifier
+        // icon + label) and, on click, resolves the carded player and invokes Open (which guards IsPlayer).
+        _inspectAction = _services.ProfileCardActions.Register(
+            new Stellar.Abstractions.Services.ProfileCardActionSpec("inspect", label, _cardIconPng, Open));
+    }
+
+    private void OnLanguageChanged()
+    {
+        _inspectItem.Dispose();
+        _inspectAction.Dispose();
+        RegisterInspectEntryPoints();
+    }
+
     // Bake the magnifier glyph and return its PNG bytes. The transient texture is destroyed after encoding
     // (only the bytes are kept — the framework owns the live render texture). Runs at plugin construction
     // (main thread), so Texture2D ops are safe.

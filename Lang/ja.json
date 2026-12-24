@@ -73,6 +73,7 @@
   "ei.location.self": "現在地です。",
   "ei.location.unavailable": "ここではマップを表示できません",
   "ei.location.unavailableBody": "エリアは下に表示されています。",
+  "ei.menu.inspect": "詳細を見る",
   "ei.overview.syncNote": "詳細ステータスはこのプレイヤーが近くにいる間のみ同期されます。",
   "ei.party.clickHint": "メンバーをクリックして表示",
   "ei.party.frozen": "保存されたセッションでは利用できません",
