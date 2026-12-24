@@ -10,15 +10,19 @@
     <Version>2.5.0</Version>
     <Deterministic>true</Deterministic>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- "Copy character code" nearby read: native il2cpp_runtime_invoke of get_Value (technique 2, as TargetLens). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- 2.31.0: house-style window (Stellar Design Language) — BubbleElement fills/outlines, ImageElement.Tint,
          theme status colours (Success / Caution / Danger), WindowSpec.Prebuild + ConditionalElement.Prebuild/KeepAlive
          (instant tab switches), EntityVitals.Shield (HP bar shield segment), SocialIdentity title + collect points,
-         FashionEntry.DyeAreas (wardrobe dye slots), SocialSnapshot.Location/Party (Location + Party tabs). -->
-    <PackageReference Include="Stellar.Abstractions"       Version="2.32.0" />
-    <PackageReference Include="Stellar.PluginContracts"    Version="2.32.0" />
-    <PackageReference Include="Stellar.Plugin.InteropRefs" Version="2.32.0" />
+         FashionEntry.DyeAreas (wardrobe dye slots), SocialSnapshot.Location/Party (Location + Party tabs).
+         2.33.0: IEntityContextMenu.Register(…, iconPng) — the row-menu "Inspect" magnifier. Pinned to the newest
+         published release (2.41.0), so the plugin's minimum framework is 2.41.0. -->
+    <PackageReference Include="Stellar.Abstractions"       Version="2.41.0" />
+    <PackageReference Include="Stellar.PluginContracts"    Version="2.41.0" />
+    <PackageReference Include="Stellar.Plugin.InteropRefs" Version="2.41.0" />
   </ItemGroup>
   <!-- Local overrides: deploy targets, game paths, local framework refs — all in Local.props (gitignored) -->
   <Import Project="$(MSBuildThisFileDirectory)Local.props" Condition="Exists('$(MSBuildThisFileDirectory)Local.props')" />

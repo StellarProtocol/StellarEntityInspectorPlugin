@@ -14,6 +14,7 @@ Glyphs:
   close  - the round x button of the popovers
   pin    - the Location empty-state tile (a map pin)
   person - the header tile when the class is unknown (a generic person)
+  menu-inspect - the CombatMeter row-menu "Inspect" item (a magnifier; 32 px only, see FIXED)
 
 Sizes: the glyph's size in canvas units x the UI scales the game runs at (canvas -> screen 0.75 at 1080p, 1.0 at
 1440p, 1.25 / 1.5 / 2.0 above), plus 16 and 32. The plugin picks the bitmap nearest to units x live scale.
@@ -156,11 +157,34 @@ def close(n):
     return p.done()
 
 
+def magnifier(n):
+    """CombatMeter row-menu "Inspect" item: a lens ring + a diagonal handle (Lucide-style, like the meter's own row-menu
+    glyphs: 24-unit grid, ~3 px stroke at 32 px, round caps, a little padding all round)."""
+    p = Pen(n)
+    p.arc(10.5, 10.5, 7, 0, 360)
+    p.line((15.8, 15.8), (20.5, 20.5))
+    return p.done()
+
+
 DRAW = {"radar": radar, "card": card, "hatch": hatch, "close": close, "pin": pin, "person": person}
 
+# Glyphs handed to ANOTHER plugin's renderer, whose API takes ONE PNG: drawn only at the size that API asks for
+# (IEntityContextMenu: "supply a 32 px drawing"). name -> (draw, sizes).
+FIXED = {"menu-inspect": (magnifier, [32])}
+
 if __name__ == "__main__":
+    import sys
+    only = set(sys.argv[1:])   # optional: glyph names to (re)draw, e.g. `python tools/gen_icons.py menu-inspect`
     os.makedirs(OUT, exist_ok=True)
     for name, units in UNITS.items():
+        if only and name not in only:
+            continue
         for n in sizes_for(units):
             DRAW[name](n).save(os.path.join(OUT, f"{name}-{n}.png"), optimize=True)
         print(name, sizes_for(units))
+    for name, (draw, sizes) in FIXED.items():
+        if only and name not in only:
+            continue
+        for n in sizes:
+            draw(n).save(os.path.join(OUT, f"{name}-{n}.png"), optimize=True)
+        print(name, sizes)
