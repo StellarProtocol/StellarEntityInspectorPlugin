@@ -4,7 +4,6 @@
   "ei.appearance.codeButton": "คัดลอกรหัสตัวละคร",
   "ei.appearance.codeDone": "✓ คัดลอกแล้ว วางในหน้าปรับแต่งตัวละคร",
   "ei.appearance.codeFailed": "สร้างรหัสตัวละครไม่ได้ ลองอีกครั้ง",
-  "ei.appearance.codeLabel": "ตัวละครของ {0} ",
   "ei.appearance.codeOtherGender": "คัดลอกแล้ว ใช้ได้กับตัวละคร{0}หรือตัวละครใหม่",
   "ei.appearance.codeOtherSize": "คัดลอกแล้ว การเปลี่ยนเป็นขนาดตัว {0} ต้องใช้ไอเทม",
   "ei.appearance.far": "อยู่ไกล · จากโปรไฟล์",

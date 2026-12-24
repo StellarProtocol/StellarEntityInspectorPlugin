@@ -4,7 +4,6 @@
   "ei.appearance.codeButton": "캐릭터 코드 복사",
   "ei.appearance.codeDone": "✓ 복사됨. 캐릭터 편집에서 붙여넣으세요.",
   "ei.appearance.codeFailed": "캐릭터 코드를 만들지 못했습니다. 다시 시도하세요.",
-  "ei.appearance.codeLabel": "{0}의 캐릭터 ",
   "ei.appearance.codeOtherGender": "복사됨. {0} 캐릭터나 새 캐릭터에서 쓸 수 있습니다.",
   "ei.appearance.codeOtherSize": "복사됨. 체형 {0}(으)로 바꾸려면 아이템이 필요합니다.",
   "ei.appearance.far": "멀리 있음 · 프로필",

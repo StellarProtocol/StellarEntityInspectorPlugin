@@ -160,8 +160,12 @@ public sealed partial class Plugin
             else CharFailed("encoder returned nothing (profile route)");
             return true;
         }
+        tail = tail.Trim();
         var code = tail.StartsWith("Star/", StringComparison.Ordinal) ? tail : "Star/" + tail;
-        try { UnityEngine.GUIUtility.systemCopyBuffer = _loc.TFormat("ei.appearance.codeLabel", NameLine()) + code; }
+        // Bare code, NO "<Name>'s character " label (unlike the outfit code): the game's paste box only accepts text that
+        // STARTS with "Star/" — FaceShareHelper.UseFaceShareCode does string.sub(data,1,#"Star/") and rejects anything else
+        // (face_share_helper.lua:237-241). The outfit parser finds "Fashion/" anywhere, so only that code keeps its label.
+        try { UnityEngine.GUIUtility.systemCopyBuffer = code; }
         catch (Exception ex)
         {
             if (!_copyWarned) { _copyWarned = true; _services.Log.Warning($"[EntityInspector] clipboard copy failed: {ex.Message}"); }

@@ -4,7 +4,6 @@
   "ei.appearance.codeButton": "Copy character code",
   "ei.appearance.codeDone": "✓ Copied. Paste it in the character editor.",
   "ei.appearance.codeFailed": "Couldn't make the character code. Try again.",
-  "ei.appearance.codeLabel": "{0}'s character ",
   "ei.appearance.codeOtherGender": "Copied. Works on a {0} character or a new one.",
   "ei.appearance.codeOtherSize": "Copied. Changing to body size {0} costs an item.",
   "ei.appearance.far": "Far · profile",

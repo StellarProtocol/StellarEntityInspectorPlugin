@@ -4,7 +4,6 @@
   "ei.appearance.codeButton": "キャラコードをコピー",
   "ei.appearance.codeDone": "✓ コピーしました。キャラクリエイトで貼り付けてください。",
   "ei.appearance.codeFailed": "キャラコードを作成できませんでした。もう一度お試しください。",
-  "ei.appearance.codeLabel": "{0}のキャラ ",
   "ei.appearance.codeOtherGender": "コピーしました。{0}のキャラか新しいキャラで使えます。",
   "ei.appearance.codeOtherSize": "コピーしました。体型{0}への変更にはアイテムが必要です。",
   "ei.appearance.far": "遠い · プロフィール",
