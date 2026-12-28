@@ -24,7 +24,11 @@ public sealed partial class Plugin
     private string _ptSummary = "";
     private readonly long[] _ptCharId = new long[MaxPartyRows];
     private readonly string[] _ptName = new string[MaxPartyRows];
-    private readonly string[] _ptMeta = new string[MaxPartyRows];   // "Lv 60 · 61,355" / "Offline" / "Viewing"
+    private readonly string[] _ptMeta = new string[MaxPartyRows];   // "· Lv 60 · 61,355" / "· Offline" / "· Viewing"
+    private readonly int[] _ptProfId = new int[MaxPartyRows];
+    private readonly string[] _ptClass = new string[MaxPartyRows];  // game class name; "" = unknown (no text, no "· ")
+    private readonly object?[] _ptIcon = new object?[MaxPartyRows]; // boxed class-icon texture; null = loading / none
+    private readonly UvRect[] _ptUv = new UvRect[MaxPartyRows];
     private readonly bool[] _ptOnline = new bool[MaxPartyRows];
     private readonly bool[] _ptLeader = new bool[MaxPartyRows];
     private readonly bool[] _ptViewing = new bool[MaxPartyRows];
@@ -37,6 +41,7 @@ public sealed partial class Plugin
     private Comparison<SocialPartyMember>? _ptCompare;
 
     private const float PartyRowH = 26f, PartyRingPad = 2f;
+    private const int PartyIconPx = 18;
 
     // One PARTY panel (approved prototype): hint "click a member to inspect", Profile tag (the roster comes from their
     // profile reply), the rows, then the "n / max" footer. Non-Ok states show one muted centred line instead.
@@ -61,7 +66,10 @@ public sealed partial class Plugin
 
     // One member row (26 px + 2 gap): an outer bubble (accent on the viewed member, else the tile colour) around the
     // inner tile with 2 px padding = a 2 px accent ring that never resizes the row (BubbleElement's own outline is
-    // 1 px). Inside: online dot · bold name · Leader chip · muted "Lv · score" / "Offline" / "Viewing". The hover wash
+    // 1 px). Inside: online dot · 18 px class icon · bold name (the ONLY part that ellipsizes) · Leader chip · class
+    // name · muted "· Lv · score" / "· Offline" / "· Viewing". An unknown/still-loading icon keeps an equal 18 px
+    // spacer so names stay aligned. Offline keeps the icon full colour (GameTextureElement has no tint/alpha — user
+    // chose option 2 over a framework change); the dot, name and class name go muted instead. The hover wash
     // remembers WHICH member it was set on, so a row that rebinds under a still pointer doesn't inherit it.
     // Status dot = PLAIN Text "●" (the bold/TMP path's Noto Sans has no U+25CF → drew nothing).
     private HudElement BuildPartyRow(int idx)
@@ -77,11 +85,20 @@ public sealed partial class Plugin
                     new SpacerElement(6f, PartyRowH - 2f * PartyRingPad),
                     new TextElement(() => "●", Color: () => _ptOnline[idx] ? SuccessColor() : MutedColor(), NoWrap: true),
                     new SpacerElement(6f, 0f),
+                    new ConditionalElement(() => _ptIcon[idx] != null,
+                        Then: new GameTextureElement(() => _ptIcon[idx], PartyIconPx, PartyIconPx, () => _ptUv[idx]),
+                        Else: new SpacerElement(PartyIconPx, PartyIconPx)),
+                    new SpacerElement(6f, 0f),
                     new TextElement(() => _ptName[idx] ?? "", Color: () => _ptOnline[idx] ? TextColor() : MutedColor(),
                         NoWrap: true, FontSize: 13) { Bold = true, Ellipsize = true },
                     new SpacerElement(6f, 0f),
                     new ConditionalElement(() => _ptLeader[idx], LeaderChip()),
                     new SpacerElement(),
+                    // Class name + its 6 px gap only when known (a 0-width SpacerElement would be FLEXIBLE, not empty).
+                    new ConditionalElement(() => _ptClass[idx] is { Length: > 0 },
+                        new TextElement(() => _ptClass[idx] ?? "", Color: () => _ptOnline[idx] ? TextColor() : MutedColor(),
+                            NoWrap: true)),
+                    new ConditionalElement(() => _ptClass[idx] is { Length: > 0 }, new SpacerElement(6f, 0f)),
                     new TextElement(() => _ptMeta[idx] ?? "", Color: () => MutedColor(), NoWrap: true),
                     new SpacerElement(8f, 0f),
                 }, Gap: 0.01f), () => OnPartyRowClick(idx))
@@ -137,7 +154,11 @@ public sealed partial class Plugin
             return;
         }
         if (!HasParty(party)) { SetPartyState(PartyState.Solo); return; }
-        if (_ptState == PartyState.Ok && ReferenceEquals(party, _ptLastParty) && _target == _ptLastTarget) return;
+        if (_ptState == PartyState.Ok && ReferenceEquals(party, _ptLastParty) && _target == _ptLastTarget)
+        {
+            RetryPartyIcons();
+            return;
+        }
         _ptLastParty = party; _ptLastTarget = _target;
 
         _ptSorted.Clear();
@@ -156,13 +177,28 @@ public sealed partial class Plugin
             _ptOnline[i] = online;
             _ptLeader[i] = m.CharId == party.LeaderId;
             _ptViewing[i] = m.CharId == viewing;
-            _ptMeta[i] = _ptViewing[i] ? _loc.T("ei.party.viewing")
-                       : !online ? _loc.T("ei.party.offline")
-                       : PartyMemberMeta(m);
+            var meta = _ptViewing[i] ? _loc.T("ei.party.viewing")
+                     : !online ? _loc.T("ei.party.offline")
+                     : PartyMemberMeta(m);
+            _ptProfId[i] = m.ProfessionId;
+            _ptClass[i] = m.ProfessionId > 0 && _services.GameData.Combat.GetProfession(m.ProfessionId) is { Name.Length: > 0 } prof
+                ? prof.Name : "";
+            _ptIcon[i] = m.ProfessionId > 0 ? _services.GameAssets.LoadProfessionIcon(m.ProfessionId, out _ptUv[i]) : null;
+            // "· " joins the meta to the class name; an unknown class has nothing to join to.
+            _ptMeta[i] = _ptClass[i].Length > 0 && meta.Length > 0 ? "· " + meta : meta;
         }
         _ptCount = n;
         _ptSummary = _loc.TFormat("ei.party.summary", party.TeamNum > 0 ? party.TeamNum : party.Members.Count, PartyMax(party));
         _ptState = PartyState.Ok;
+    }
+
+    // LoadProfessionIcon returns null while the game loads the crest, and the rebuild above is skipped while the roster
+    // is unchanged → re-ask on this 10 Hz path for the slots still missing one (a framework cache read; no allocation).
+    private void RetryPartyIcons()
+    {
+        for (int i = 0; i < _ptCount; i++)
+            if (_ptIcon[i] == null && _ptProfId[i] > 0)
+                _ptIcon[i] = _services.GameAssets.LoadProfessionIcon(_ptProfId[i], out _ptUv[i]);
     }
 
     private void SetPartyState(PartyState s)
