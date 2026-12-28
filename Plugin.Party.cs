@@ -42,6 +42,7 @@ public sealed partial class Plugin
 
     private const float PartyRowH = 26f, PartyRingPad = 2f;
     private const int PartyIconPx = 18;
+    private const float OfflineIconAlpha = 0.45f;   // approved prototype: offline member's class icon at ~45 %
 
     // One PARTY panel (approved prototype): hint "click a member to inspect", Profile tag (the roster comes from their
     // profile reply), the rows, then the "n / max" footer. Non-Ok states show one muted centred line instead.
@@ -68,8 +69,8 @@ public sealed partial class Plugin
     // inner tile with 2 px padding = a 2 px accent ring that never resizes the row (BubbleElement's own outline is
     // 1 px). Inside: online dot · 18 px class icon · bold name (the ONLY part that ellipsizes) · Leader chip · class
     // name · muted "· Lv · score" / "· Offline" / "· Viewing". An unknown/still-loading icon keeps an equal 18 px
-    // spacer so names stay aligned. Offline keeps the icon full colour (GameTextureElement has no tint/alpha — user
-    // chose option 2 over a framework change); the dot, name and class name go muted instead. The hover wash
+    // spacer so names stay aligned. Offline fades the icon to OfflineIconAlpha (GameTextureElement.Opacity, fw 2.44.0+;
+    // a cache read of _ptOnline, poll-diffed by the framework) and mutes the dot, name and class name. The hover wash
     // remembers WHICH member it was set on, so a row that rebinds under a still pointer doesn't inherit it.
     // Status dot = PLAIN Text "●" (the bold/TMP path's Noto Sans has no U+25CF → drew nothing).
     private HudElement BuildPartyRow(int idx)
@@ -86,7 +87,8 @@ public sealed partial class Plugin
                     new TextElement(() => "●", Color: () => _ptOnline[idx] ? SuccessColor() : MutedColor(), NoWrap: true),
                     new SpacerElement(6f, 0f),
                     new ConditionalElement(() => _ptIcon[idx] != null,
-                        Then: new GameTextureElement(() => _ptIcon[idx], PartyIconPx, PartyIconPx, () => _ptUv[idx]),
+                        Then: new GameTextureElement(() => _ptIcon[idx], PartyIconPx, PartyIconPx, () => _ptUv[idx])
+                            { Opacity = () => _ptOnline[idx] ? 1f : OfflineIconAlpha },
                         Else: new SpacerElement(PartyIconPx, PartyIconPx)),
                     new SpacerElement(6f, 0f),
                     new TextElement(() => _ptName[idx] ?? "", Color: () => _ptOnline[idx] ? TextColor() : MutedColor(),
