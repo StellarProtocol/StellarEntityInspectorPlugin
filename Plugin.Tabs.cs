@@ -63,7 +63,7 @@ public sealed partial class Plugin
         TabBody(Tab.Overview,  BuildOverviewBody(),  "overview"),
         TabBody(Tab.Gear,      BuildGearBody(),      "gear"),
         TabBody(Tab.SkillBook, BuildSkillBookBody(), "skills"),
-        TabBody(Tab.Wardrobe,  BuildWardrobeBody(),  "wardrobe"),
+        TabBody(Tab.Wardrobe,  BuildWardrobeTab(),   "wardrobe"),
         TabBody(Tab.Location,  BuildLocationBody(),  "location"),
         TabBody(Tab.Party,     BuildPartyBody(),     "party"),
     }, Gap: 0.01f);

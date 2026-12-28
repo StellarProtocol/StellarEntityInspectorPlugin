@@ -22,6 +22,9 @@ public sealed partial class Plugin
     private const float DyeChipW = 108f, DyeChipH = 20f;
     private const float WardrobeRowH = 52f;
     private const int WardrobeIconPx = 40;
+    // The list viewport: 300 px until the APPEARANCE panel (Plugin.Wardrobe.Appearance.cs) moved in above WEARING; it gives
+    // up that panel's 100 px + the 8 px gap so the tab keeps its height (caption 24 + row 28 + footer 20 + gaps + padding).
+    private const float WardrobeListH = 192f;
 
     private struct WardrobeRow
     {
@@ -78,7 +81,7 @@ public sealed partial class Plugin
                 {
                     new ConditionalElement(() => _wardrobeRows.Count == 0, WardrobeEmptyBox()),
                     new ListElement(() => _wardrobeRows.Count, rows) { Gap = 2f },
-                }, Gap: 6f), 300f),
+                }, Gap: 6f), WardrobeListH),
                 // Copy feedback (house rule 13): "✓ Copied D97D36 (Magical Love · slot 3)" for ~3 s; always one line.
                 // Also the outfit-code result (green / amber partial / red failure) — one footer, coloured per message.
                 StateLine(CopyFooter, CopyFooterColor),
@@ -172,6 +175,7 @@ public sealed partial class Plugin
 
     private void RebuildWardrobe()
     {
+        RebuildAppearance();   // the APPEARANCE panel above WEARING (cheap: attr lookups, rebuilt on change)
         // The fashion list reference only changes on a new attr-201 broadcast / social reply, so steady-state ticks skip
         // the building entirely; a Lua zone/part/style read landing (or a language switch) re-runs it once.
         var snapshot = TargetFashion();
