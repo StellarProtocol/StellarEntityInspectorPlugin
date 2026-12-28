@@ -245,6 +245,7 @@ public sealed partial class Plugin : IStellarPlugin, Stellar.PluginContracts.IFr
         RebuildVitals();
         RebuildHeader();
         TickCharacterCode(); // collects an in-flight "Copy character code" profile request (no-op when none)
+        TickOutfitCode();    // same for "Copy outfit code"'s hidden-pieces request (no-op when none)
         switch (_tab)
         {
             case Tab.Overview:  RebuildOverview();  break;

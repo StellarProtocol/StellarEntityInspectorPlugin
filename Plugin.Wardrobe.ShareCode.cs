@@ -21,14 +21,15 @@ namespace Stellar.EntityInspector;
 // Colours: FashionEntry.Dyes is RGB the framework derived from the wire HSV (h 0-360, s/v 0-100 ints; SDK 2.32.0 does not
 // expose the raw triple), so each dye is turned back into HSV here and rounded like convertHSVToCodeInt. The RGB is
 // unquantized floats, so the round trip lands on the original ints; only a grey (s = 0) loses its hue, which then has no
-// visible effect. Weapon skins are skipped like the game's own encoder (:174) → the amber "N of M" footer.
+// visible effect. Weapon skins and HIDDEN pieces (+ their colours) are skipped like the game's own encoder (:169-189;
+// hidden state + settings list: Plugin.Wardrobe.ShareCode.Hidden.cs) → the amber "N of M" footer.
 //
-// Perf: click-only (no per-frame or per-poll cost); one Lua chunk + one string readback per click.
+// Perf: click-only; one Lua chunk + one string readback per click (plus the hidden-piece read, see its file).
 public sealed partial class Plugin
 {
     private const float CodePillW = 150f;                    // spec: same width in every state / locale
     private const int WeaponSkinRegion = 731;                // E.FashionRegion.WeapoonSkin (enum_define.lua:220)
-    private const int MaxCodeItems = 255;                    // encodeShareCode rejects > 255 wears or colours
+    private const int MaxCodeItems = 255;                    // encodeShareCode rejects > 255 wears, colours or settings
     private const string LuaCodeOut = "__stellar_ei_code";
 
     private long _codeCopiedAtMs = long.MinValue / 2;
@@ -39,31 +40,46 @@ public sealed partial class Plugin
 
     private bool CodeFlashing() => Environment.TickCount64 - _codeCopiedAtMs < ChipFlashMs;
 
-    // Primary pill → success wash + green "✓ Copied" for ~1 s; recessed (not clickable) while the tab has no outfit rows.
+    // Primary pill → success wash + green "✓ Copied" for ~1 s; recessed (not clickable) while the tab has no outfit rows,
+    // and recessed "Checking…" while another player's hidden pieces are being asked for (a second click is swallowed).
     private HudElement CopyOutfitCodePill()
     {
         var solid = new SolidLabelCache();
         var green = new ContrastCache();
         ColorRgba Fill() => CodeFlashing() ? Over(SuccessColor() with { A = ChipWashAlpha }, PanelColor()) : PrimaryFill();
         return PillButton(
-            () => CodeFlashing() ? _loc.T("ei.wardrobe.codeCopied") : _loc.T("ei.wardrobe.codeButton"),
+            () => OutfitCodeBusy() ? _loc.T("ei.wardrobe.codeChecking")
+                : CodeFlashing() ? _loc.T("ei.wardrobe.codeCopied") : _loc.T("ei.wardrobe.codeButton"),
             Fill,
             () => CodeFlashing() ? green.Get(SuccessColor(), Fill(), PillMinContrast) : solid.Get(PrimaryFill()),
-            CopyOutfitCode, CodePillW - 2f * PillPadX, PanelColor, () => _wardrobeRows.Count > 0);
+            CopyOutfitCode, CodePillW - 2f * PillPadX, PanelColor, () => _wardrobeRows.Count > 0 && !OutfitCodeBusy());
     }
 
+    // The click: first learn which pieces are hidden (Plugin.Wardrobe.ShareCode.Hidden.cs) — synchronous for self, an
+    // async social request for anyone else, whose reply (or timeout) calls FinishOutfitCode from the tab tick.
     private void CopyOutfitCode()
     {
+        if (OutfitCodeBusy()) return;
         var snapshot = _lastFashionSnapshot;
         if (snapshot is null || snapshot.Count == 0) return;
+        if (BeginHiddenRead()) FinishOutfitCode(settingsKnown: true);
+    }
 
+    // Builds the code from the CURRENT snapshot + _codeSettings and copies it. settingsKnown = false → the hidden state could
+    // not be read: the full outfit is copied (settings count 0, as before) with an amber note — never a silent failure.
+    private void FinishOutfitCode(bool settingsKnown)
+    {
+        if (!settingsKnown) _codeSettings.Clear();
+        IReadOnlyList<FashionEntry> snapshot = _lastFashionSnapshot ?? Array.Empty<FashionEntry>();   // may have changed meanwhile
         _codeWears.Clear(); _codeColors.Clear();
-        int total = 0;
+        int total = 0, hidden = 0;
         foreach (var f in snapshot)
         {
             if (f.FashionId <= 0) continue;
             total++;
             if (f.Slot == WeaponSkinRegion || _codeWears.Count / 2 >= MaxCodeItems) continue;
+            // Hidden region → the piece AND its colours stay out (the game's encoder, fashion_share_helper.lua:169-189).
+            if (RegionHidden(f.Slot)) { hidden++; continue; }
             _codeWears.Add(f.Slot); _codeWears.Add(f.FashionId);
             // Only areas the player changed are on the wire ({-1,-1,-1} resets already dropped by the reader); an entry
             // without area keys (old reader shape) can't be placed on an area, so its colours are left out.
@@ -96,12 +112,23 @@ public sealed partial class Plugin
         if (code is not { Length: > 0 })
         {
             _codeCopiedAtMs = long.MinValue / 2;      // the pill stays normal on failure
+            if (wears == 0 && hidden > 0)
+            {
+                _copyFooterTone = FooterTone.Caution;   // nothing failed — every piece that could be shared is hidden
+                _copyFooter = _loc.T("ei.wardrobe.codeAllHidden");
+                return;
+            }
             _copyFooterTone = FooterTone.Danger;
             _copyFooter = _loc.T("ei.wardrobe.codeFailed");
             return;
         }
         _codeCopiedAtMs = _copiedAtMs;
-        if (wears < total)
+        if (!settingsKnown)
+        {
+            _copyFooterTone = FooterTone.Caution;
+            _copyFooter = _loc.T("ei.wardrobe.codeUnchecked");
+        }
+        else if (wears < total)
         {
             _copyFooterTone = FooterTone.Caution;
             _copyFooter = _loc.TFormat("ei.wardrobe.codePartial", wears, total);
@@ -119,19 +146,23 @@ public sealed partial class Plugin
     {
         var lua = _services.Lua;
         if (!lua.Ready) { WarnCodeOnce("Lua not ready"); return null; }
-        int wears = _codeWears.Count / 2, colors = _codeColors.Count / 5;
+        int wears = _codeWears.Count / 2, colors = _codeColors.Count / 5, settings = _codeSettings.Count / 2;
         var sb = _codeLua.Clear();
         sb.Append("rawset(_G,'").Append(LuaCodeOut).Append("',nil) pcall(function()\n");
         sb.Append("local cs = Z.ContainerMgr and Z.ContainerMgr.CharSerialize\n");
         sb.Append("local g = cs and cs.charBase and tonumber(cs.charBase.gender) or 0\n");
         // header: type=2 EFashionShareCode (Byte), version=2 (Byte), gender (Byte), region=0 whole outfit (Int32),
         // wear / colour / setting counts (Byte). ValueType: Int32=1, Byte=3.
-        sb.Append("local v = {2,2,g,0,").Append(I(wears)).Append(',').Append(I(colors)).Append(",0");
+        // Settings go AFTER the colours: every entry of the player's setting string, shown AND hidden (encodeShareCode
+        // :146-149); the decoder rejects a code whose value count disagrees with the header counts.
+        sb.Append("local v = {2,2,g,0,").Append(I(wears)).Append(',').Append(I(colors)).Append(',').Append(I(settings));
         for (int i = 0; i < _codeWears.Count; i++) sb.Append(',').Append(I(_codeWears[i]));
         for (int i = 0; i < _codeColors.Count; i++) sb.Append(',').Append(I(_codeColors[i]));
+        for (int i = 0; i < _codeSettings.Count; i++) sb.Append(',').Append(I(_codeSettings[i]));
         sb.Append("}\nlocal t = {3,3,3,1,3,3,3");
         for (int i = 0; i < wears; i++) sb.Append(",1,1");                 // region Int32, wearFashionId Int32
         for (int i = 0; i < colors; i++) sb.Append(",1,3,1,3,3");          // fashionId Int32, area Byte, h Int32, s/v Byte
+        for (int i = 0; i < settings; i++) sb.Append(",1,3");              // region Int32, intIsOpen Byte
         sb.Append("}\nlocal c = Z.ShareCodeUtils.EncodeContnent(v, t)\n");
         sb.Append("if c and c ~= '' then rawset(_G,'").Append(LuaCodeOut).Append("',tostring(c)) end\nend)");
         string? code = null;
