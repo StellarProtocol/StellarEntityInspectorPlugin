@@ -75,7 +75,8 @@ internal static class VerticalRotationPatch
         // Clamp to ±89° to prevent the gimbal flip at the poles (camera crosses to the
         // model's back side past ±90°, which looks like a jarring flip to the user).
         // Full 360° yaw is already available via horizontal drag (_azimuth, unclamped).
-        _pitchAccum = Math.Clamp(_pitchAccum + dy * PitchScale, -89f, 89f);
+        // Minus: dy > 0 is pointer up, and lowering the camera makes the front of the model follow the pointer up.
+        _pitchAccum = Math.Clamp(_pitchAccum - dy * PitchScale, -89f, 89f);
 
         if (!_cmdResolved) ResolveCmd(__instance);
         if (_cmdRendInst == null || _elevationField == null) return;
